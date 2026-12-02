@@ -57,7 +57,6 @@ namespace CrashDumpAnalyzer.Services
                         catch (Exception ex)
                         {
                             _logger.LogError(ex, "Error deleting dump file {Path}", Path.Combine(_dumpPath, dumpInfo.FilePath));
-                            throw;
                         }
                         dumpInfo.FilePath = string.Empty;
                     }
@@ -93,7 +92,6 @@ namespace CrashDumpAnalyzer.Services
                     catch (Exception ex)
                     {
                         _logger.LogError(ex, "Error deleting log file {path}", Path.Combine(_dumpPath, file.FilePath));
-                        throw;
                     }
                     file.FilePath = string.Empty;
                 }
@@ -218,7 +216,6 @@ namespace CrashDumpAnalyzer.Services
                     catch (Exception ex)
                     {
                         _logger.LogError(ex, "Error deleting file: {FilePath}", Path.Combine(_dumpPath, fileInfo.FilePath));
-                        throw;
                     }
                 }
                 token.ThrowIfCancellationRequested();
@@ -251,7 +248,6 @@ namespace CrashDumpAnalyzer.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error saving changes to database during cleanup of unreferenced dump files");
-                throw;
             }
         }
 
@@ -277,7 +273,6 @@ namespace CrashDumpAnalyzer.Services
                     catch (Exception ex)
                     {
                         _logger.LogError(ex, "Error deleting orphaned file {path}", dumpFile);
-                        throw;
                     }
                 }
             }
