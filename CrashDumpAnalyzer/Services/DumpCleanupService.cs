@@ -43,7 +43,7 @@ namespace CrashDumpAnalyzer.Services
                 {
                     var shouldDelete = callstack.Deleted
                         ? dumpInfo.UploadDate.AddDays(_deleteDumpsUploadedBeforeDays) < DateTime.Now
-                        : !string.IsNullOrEmpty(callstack.FixedVersion) && callstack.FixedVersionSetAt.HasValue && callstack.FixedVersionSetAt.Value.AddDays(_deleteDumpsAfterFixedDays) < DateTime.UtcNow;
+                        : (!string.IsNullOrEmpty(callstack.FixedVersion) && (callstack.FixedVersionSetAt.HasValue ? callstack.FixedVersionSetAt.Value.AddDays(_deleteDumpsAfterFixedDays) < DateTime.UtcNow : dumpInfo.UploadDate.AddDays(_deleteDumpsAfterFixedDays) < DateTime.Now));
                     if (shouldDelete)
                     {
                         try
