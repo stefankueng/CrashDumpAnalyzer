@@ -70,6 +70,9 @@ namespace CrashDumpAnalyzer.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("WontFix")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("DumpCallstackId");
 
                     b.HasIndex("ApplicationName");

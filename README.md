@@ -19,6 +19,7 @@ Additionally, CrashDumpAnalyzer provides a symbol server to resolve symbols duri
 - duplicate dump uploads appear in the recent uploads list with a link to the original dump's callstack, without storing or analyzing another copy
 - each dump has an expandable diagnostic report with OS/effective processor architecture, system/process uptime and virtual memory usage
 - Users can add comments to report entries, set a version where the crash is fixed and set a ticket/issue number
+- In the fixed-version dialog, select **Won't fix** to mark a callstack, or clear the checkbox and save to reopen it. Marking it clears its fixed version; setting a fixed version clears the won't-fix status. Won't-fix alone does not trigger fixed-version dump cleanup.
 - integration with Jira
 - basic log file analysis 
   ![logfileqmlpage_dark](https://github.com/user-attachments/assets/821c34f2-5131-47bc-a1ad-263ce553c905)

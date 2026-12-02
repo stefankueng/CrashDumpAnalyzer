@@ -116,26 +116,77 @@ namespace CrashDumpAnalyzer.Services
             return true;
         }
 
-        public async Task<bool> SetFixedVersion(int id, string? version, string? buildType)
+        public async Task<bool> SetFixedVersion(int id, string? version, string? buildType, bool? wontFix = null)
         {
+            if (wontFix == true)
+                return await SetWontFix(id, true);
             if (_dbContext.DumpCallstacks == null)
                 return false;
-            var entry = await _dbContext.DumpCallstacks.FirstOrDefaultAsync(x => x.DumpCallstackId == id);
+            var entry = await FindRootCallstack(id);
             if (entry != null)
             {
                 entry.FixedVersion = version ?? string.Empty;
                 entry.FixedBuildType = buildType != null ? BuildTypes.ParseBuildType(buildType) : -1;
                 entry.FixedVersionSetAt = string.IsNullOrEmpty(entry.FixedVersion) ? null : DateTime.UtcNow;
-                var linkedList = await _dbContext.DumpCallstacks.Where(x => x.LinkedToDumpCallstackId == id).ToListAsync();
+                if (wontFix == false || !string.IsNullOrEmpty(entry.FixedVersion))
+                    entry.WontFix = false;
+                var linkedList = await _dbContext.DumpCallstacks.Where(x => x.LinkedToDumpCallstackId == entry.DumpCallstackId).ToListAsync();
                 foreach (var linked in linkedList)
                 {
                     linked.FixedVersion = string.Empty;
                     linked.FixedBuildType = -1;
                     linked.FixedVersionSetAt = null;
+                    linked.WontFix = false;
                 }
                 await _dbContext.SaveChangesAsync();
+                return true;
             }
+            return false;
+        }
+
+        public async Task<bool> SetWontFix(int id, bool wontFix)
+        {
+            if (_dbContext.DumpCallstacks == null)
+                return false;
+            var entry = await FindRootCallstack(id);
+            if (entry == null || entry.ApplicationName == Constants.UnassignedDumpNames)
+                return false;
+
+            entry.WontFix = wontFix;
+            if (wontFix)
+            {
+                entry.FixedVersion = string.Empty;
+                entry.FixedBuildType = -1;
+                entry.FixedVersionSetAt = null;
+                var linkedList = await _dbContext.DumpCallstacks.Where(x => x.LinkedToDumpCallstackId == entry.DumpCallstackId).ToListAsync();
+                foreach (var linked in linkedList)
+                {
+                    linked.FixedVersion = string.Empty;
+                    linked.FixedBuildType = -1;
+                    linked.FixedVersionSetAt = null;
+                    linked.WontFix = false;
+                }
+            }
+            await _dbContext.SaveChangesAsync();
             return true;
+        }
+
+        private async Task<DumpCallstack?> FindRootCallstack(int id)
+        {
+            if (_dbContext.DumpCallstacks == null)
+                return null;
+            var entry = await _dbContext.DumpCallstacks.FirstOrDefaultAsync(x => x.DumpCallstackId == id);
+            var visited = new HashSet<int>();
+            while (entry != null && entry.LinkedToDumpCallstackId != 0)
+            {
+                if (!visited.Add(entry.DumpCallstackId))
+                {
+                    _logger.LogWarning("Cannot resolve callstack {Id}: linked callstacks form a cycle", id);
+                    return null;
+                }
+                entry = await _dbContext.DumpCallstacks.FirstOrDefaultAsync(x => x.DumpCallstackId == entry.LinkedToDumpCallstackId);
+            }
+            return entry;
         }
 
         public async Task<bool> SetApplicationVersion(int id, string? version, string? buildType)

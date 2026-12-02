@@ -71,15 +71,15 @@ namespace CrashDumpAnalyzer.Services
 
 
                 var openCallstacks = callStacks
-                    .Where(callstack => !callstack.Deleted && string.IsNullOrEmpty(callstack.FixedVersion) && callstack.LinkedToDumpCallstackId == 0)
+                    .Where(callstack => !callstack.Deleted && !callstack.WontFix && string.IsNullOrEmpty(callstack.FixedVersion) && callstack.LinkedToDumpCallstackId == 0)
                     .GroupBy(callstack => _issueTypes.Contains(callstack.ExceptionType) ? callstack.ExceptionType : CallstackQueryService.DumpType)
                     .ToDictionary(group => group.Key, group => group.Count());
                 var openCallstacksWithoutTickets = callStacks
-                    .Where(callstack => !callstack.Deleted && string.IsNullOrEmpty(callstack.FixedVersion) && string.IsNullOrEmpty(callstack.Ticket) && callstack.LinkedToDumpCallstackId == 0)
+                    .Where(callstack => !callstack.Deleted && !callstack.WontFix && string.IsNullOrEmpty(callstack.FixedVersion) && string.IsNullOrEmpty(callstack.Ticket) && callstack.LinkedToDumpCallstackId == 0)
                     .GroupBy(callstack => _issueTypes.Contains(callstack.ExceptionType) ? callstack.ExceptionType : CallstackQueryService.DumpType)
                     .ToDictionary(group => group.Key, group => group.Count());
                 var closedCallstacks = callStacks
-                    .Where(callstack => callstack.Deleted || !string.IsNullOrEmpty(callstack.FixedVersion) && callstack.LinkedToDumpCallstackId == 0)
+                    .Where(callstack => callstack.Deleted || (callstack.WontFix || !string.IsNullOrEmpty(callstack.FixedVersion)) && callstack.LinkedToDumpCallstackId == 0)
                     .GroupBy(callstack => _issueTypes.Contains(callstack.ExceptionType) ? callstack.ExceptionType : CallstackQueryService.DumpType)
                     .ToDictionary(group => group.Key, group => group.Count());
 

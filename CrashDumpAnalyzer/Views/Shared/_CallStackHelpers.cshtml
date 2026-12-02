@@ -6,7 +6,7 @@
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="setFixedVersionModalLabel">Enter the version where the problem is fixed</h5>
+                <h5 class="modal-title" id="setFixedVersionModalLabel">Set fixed version or mark won't fix</h5>
             </div>
             <div class="modal-body">
                 <label for="fixedVersionEdit">fixed as of version:</label>
@@ -20,6 +20,10 @@
                             <label for="fixed-build-@buildType">@buildType</label>
                         </div>
                     }
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="wontFixEdit">
+                    <label class="form-check-label" for="wontFixEdit">Won't fix</label>
                 </div>
             </div>
             <div class="modal-footer">

@@ -161,6 +161,29 @@ namespace CrashDumpAnalyzer.Tests
         }
 
         [TestMethod]
+        public async Task WontFixMigration_PreservesExistingCallstacksAndDefaultsToFalse()
+        {
+            await using var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).Options;
+            await using var db = new ApplicationDbContext(options);
+            await db.Database.MigrateAsync();
+            db.Add(new DumpCallstack { ApplicationName = "App", FixedVersion = "999.0.0.0", Ticket = "APP-1" });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync("20261118102049_FixedVersionSetAt");
+
+            await migrator.MigrateAsync();
+
+            Assert.IsFalse(db.Database.HasPendingModelChanges());
+            var stored = await db.Set<DumpCallstack>().SingleAsync();
+            Assert.IsFalse(stored.WontFix);
+            Assert.AreEqual("999.0.0.0", stored.FixedVersion);
+            Assert.AreEqual("APP-1", stored.Ticket);
+        }
+
+        [TestMethod]
         [TestCategory("Debugger")]
         [DataRow(false)]
         [DataRow(true)]

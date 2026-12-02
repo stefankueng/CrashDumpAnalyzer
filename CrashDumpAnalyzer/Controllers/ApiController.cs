@@ -231,12 +231,21 @@ namespace CrashDumpAnalyzer.Controllers
             return File(download.Content, download.ContentType, download.FileName);
         }
 
-        [EndpointSummary("Set the 'version' number where the problem of the callstack with 'id' is fixed")]
+        [EndpointSummary("Set the fixed version or won't-fix status of the callstack with 'id'")]
         [HttpPost]
-        public async Task<IActionResult> SetFixedVersion(int id, string? version, string? buildType)
+        public async Task<IActionResult> SetFixedVersion(int id, string? version, string? buildType, bool? wontFix = null)
         {
-            await _callstacks.SetFixedVersion(id, version, buildType);
-            return NoContent();
+            var updated = await _callstacks.SetFixedVersion(id, version, buildType, wontFix);
+            return updated || !wontFix.HasValue ? NoContent() : NotFound();
+        }
+
+        [EndpointSummary("Set or clear the won't-fix status of the callstack with 'id'")]
+        [HttpPost]
+        public async Task<IActionResult> SetWontFix(int id, bool? wontFix)
+        {
+            if (!wontFix.HasValue)
+                return BadRequest("The won't-fix status is required");
+            return await _callstacks.SetWontFix(id, wontFix.Value) ? NoContent() : NotFound();
         }
 
         [EndpointSummary("Set the 'version' and build type for the application with 'id'")]

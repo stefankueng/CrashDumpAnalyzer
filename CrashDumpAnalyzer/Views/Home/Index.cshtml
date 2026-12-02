@@ -109,7 +109,7 @@
                         var isFixed = item.FixedVersion.Length > 0 && appVersion <= fixedVersion;
                         var isNotFixed = item.FixedVersion.Length > 0 && appVersion > fixedVersion;
                         var stateClass = string.Empty;
-                        if (isFixed)
+                        if (item.WontFix || isFixed)
                             stateClass = "grid-item-done";
                         else if (isNotFixed)
                             stateClass = "grid-item-notdone";
@@ -184,7 +184,11 @@
                                 <table class="version-table borderless-table">
                                     <tr>
                                         <td class="version-value">
-                                            @if (item.FixedVersion.Length > 0)
+                                            @if (item.WontFix)
+                                            {
+                                                <span>Won't fix</span>
+                                            }
+                                            else if (item.FixedVersion.Length > 0)
                                             {
                                                 <p class="version">@Html.DisplayFor(modelItem => item.FixedVersion)</p>
                                                 <p class="buildType">@BuildTypes.BuildTypeString(item.FixedBuildType)</p>
@@ -193,7 +197,7 @@
                                         <td>
                                             @if (item.ApplicationName != Constants.UnassignedDumpNames)
                                             {
-                                                <button type="button" class="btn btn-primary float-end" data-bs-toggle="modal" data-bs-target="#setFixedVersionModal" data-id="@item.DumpCallstackId" aria-label="Set fixed version for callstack @item.DumpCallstackId">Set</button>
+                                                <button type="button" class="btn btn-primary float-end" data-bs-toggle="modal" data-bs-target="#setFixedVersionModal" data-id="@item.DumpCallstackId" data-wont-fix="@(item.WontFix ? "true" : "false")" aria-label="Set fixed version or won't-fix status for callstack @item.DumpCallstackId">Set</button>
                                             }
                                         </td>
                                     </tr>

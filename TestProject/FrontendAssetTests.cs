@@ -78,6 +78,21 @@ namespace CrashDumpAnalyzer.Tests
         }
 
         [TestMethod]
+        public void FixedVersionDialog_ExposesWontFixOnBothCallstackPages()
+        {
+            var root = ProjectDirectory();
+            var dialog = File.ReadAllText(Path.Combine(root, "Views", "Shared", "_CallStackHelpers.cshtml"));
+            StringAssert.Contains(dialog, "type=\"checkbox\" id=\"wontFixEdit\"");
+            StringAssert.Contains(dialog, "for=\"wontFixEdit\"");
+            foreach (var page in new[] { "Index", "Dump" })
+            {
+                var view = File.ReadAllText(Path.Combine(root, "Views", "Home", page + ".cshtml"));
+                StringAssert.Contains(view, "data-wont-fix=\"@(item.WontFix ? \"true\" : \"false\")\"");
+                Assert.IsFalse(view.Contains("onclick=\"setWontFix(", StringComparison.Ordinal));
+            }
+        }
+
+        [TestMethod]
         public void DumpDiagnostics_AreCollapsedEncodedAndKeyboardScrollable()
         {
             var root = ProjectDirectory();

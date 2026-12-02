@@ -338,13 +338,13 @@ namespace CrashDumpAnalyzer.Services
                     // if a callstack is marked as deleted, move it to the very end of the list
                     if (a.Deleted != b.Deleted)
                         return a.Deleted ? 1 : -1;
-                    // if a callstack is marked as fixed, move it to the end of the list
-                    if (!string.IsNullOrEmpty(a.FixedVersion) && string.IsNullOrEmpty(b.FixedVersion))
+                    // if a callstack is marked as fixed or wontfix, move it to the end of the list
+                    if ((!string.IsNullOrEmpty(a.FixedVersion) || a.WontFix) && (string.IsNullOrEmpty(b.FixedVersion) && !b.WontFix))
                         return 1;
-                    if (string.IsNullOrEmpty(a.FixedVersion) && !string.IsNullOrEmpty(b.FixedVersion))
+                    if ((string.IsNullOrEmpty(a.FixedVersion) && !a.WontFix) && (!string.IsNullOrEmpty(b.FixedVersion) || b.WontFix))
                         return -1;
 
-                    if (string.IsNullOrEmpty(a.FixedVersion) && string.IsNullOrEmpty(b.FixedVersion))
+                    if ((string.IsNullOrEmpty(a.FixedVersion) && !a.WontFix) && (string.IsNullOrEmpty(b.FixedVersion) && !b.WontFix))
                     {
                         // show callstacks which don't have a ticket assigned first
                         if (string.IsNullOrEmpty(a.Ticket) && !string.IsNullOrEmpty(b.Ticket))

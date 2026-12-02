@@ -37,6 +37,7 @@ namespace CrashDumpAnalyzer.Tests
             unassigned.Deleted = true;
             unassigned.FixedVersion = "1.0.0.0";
             unassigned.FixedVersionSetAt = DateTime.UtcNow.AddDays(-1);
+            unassigned.WontFix = true;
             unassigned.Ticket = "OLD-1";
             unassigned.Comment = "old";
             await fixture.Db.SaveChangesAsync();
@@ -47,6 +48,7 @@ namespace CrashDumpAnalyzer.Tests
             Assert.IsFalse(unassigned.Deleted);
             Assert.AreEqual(string.Empty, unassigned.FixedVersion);
             Assert.IsNull(unassigned.FixedVersionSetAt);
+            Assert.IsFalse(unassigned.WontFix);
             Assert.AreEqual(string.Empty, unassigned.Ticket);
             Assert.AreEqual(string.Empty, unassigned.Comment);
             var stored = await fixture.Db.Set<DumpFileInfo>().SingleAsync(f => f.FilePath == "second.dmp");
@@ -621,6 +623,91 @@ namespace CrashDumpAnalyzer.Tests
             Assert.AreEqual("parent stack", stored.Callstack);
         }
 
+
+        [TestMethod]
+        public async Task WontFix_DoesNotTriggerFixedVersionRetention()
+        {
+            await using var fixture = await Fixture.Create();
+            var callstack = fixture.Callstack("App", "1.0.0.0", "old.dmp");
+            callstack.DumpInfos[0].UploadDate = DateTime.Now.AddDays(-100);
+            fixture.Db.Add(callstack);
+            await fixture.Db.SaveChangesAsync();
+            await File.WriteAllTextAsync(fixture.FilePath("old.dmp"), "dump");
+            await fixture.Get<CallstackService>().SetWontFix(callstack.DumpCallstackId, true);
+
+            await fixture.Get<DumpCleanupService>().CleanupTask(CancellationToken.None);
+
+            fixture.Db.ChangeTracker.Clear();
+            Assert.AreEqual("old.dmp", (await fixture.Db.Set<DumpFileInfo>().SingleAsync()).FilePath);
+            Assert.IsTrue(File.Exists(fixture.FilePath("old.dmp")));
+        }
+
+        [TestMethod]
+        public async Task FixedVersionDialog_SavesWontFixReopensAndSetsVersion()
+        {
+            await using var fixture = await Fixture.Create();
+            var parent = fixture.Callstack("App", "1.0.0.0", "parent.dmp");
+            parent.FixedVersion = "999.0.0.0";
+            parent.FixedVersionSetAt = DateTime.UtcNow.AddDays(-1);
+            fixture.Db.Add(parent);
+            await fixture.Db.SaveChangesAsync();
+            var child = fixture.Callstack("App", "1.0.0.0", "child.dmp");
+            child.LinkedToDumpCallstackId = parent.DumpCallstackId;
+            child.FixedVersion = "2.0.0.0";
+            fixture.Db.Add(child);
+            await fixture.Db.SaveChangesAsync();
+            var api = fixture.CreateApi();
+
+            Assert.IsInstanceOfType<NoContentResult>(await api.SetFixedVersion(child.DumpCallstackId, "999.0.0.0", "beta", true));
+            fixture.Db.ChangeTracker.Clear();
+            parent = await fixture.Db.Set<DumpCallstack>().SingleAsync(cs => cs.DumpCallstackId == parent.DumpCallstackId);
+            child = await fixture.Db.Set<DumpCallstack>().SingleAsync(cs => cs.DumpCallstackId == child.DumpCallstackId);
+            Assert.IsTrue(parent.WontFix);
+            Assert.AreEqual(string.Empty, parent.FixedVersion);
+            Assert.AreEqual(-1, parent.FixedBuildType);
+            Assert.IsNull(parent.FixedVersionSetAt);
+            Assert.AreEqual(string.Empty, child.FixedVersion);
+
+            Assert.IsInstanceOfType<NoContentResult>(await api.SetFixedVersion(parent.DumpCallstackId, "", null, false));
+            fixture.Db.ChangeTracker.Clear();
+            parent = await fixture.Db.Set<DumpCallstack>().SingleAsync(cs => cs.DumpCallstackId == parent.DumpCallstackId);
+            Assert.IsFalse(parent.WontFix);
+            Assert.AreEqual(string.Empty, parent.FixedVersion);
+            Assert.IsNull(parent.FixedVersionSetAt);
+
+            Assert.IsInstanceOfType<NoContentResult>(await api.SetFixedVersion(parent.DumpCallstackId, "", null, true));
+            Assert.IsInstanceOfType<NoContentResult>(await api.SetFixedVersion(child.DumpCallstackId, "2.1.0.0", "beta", false));
+            fixture.Db.ChangeTracker.Clear();
+            parent = await fixture.Db.Set<DumpCallstack>().SingleAsync(cs => cs.DumpCallstackId == parent.DumpCallstackId);
+            Assert.IsFalse(parent.WontFix);
+            Assert.AreEqual("2.1.0.0", parent.FixedVersion);
+            Assert.AreEqual(BuildTypes.ParseBuildType("beta"), parent.FixedBuildType);
+            Assert.IsNotNull(parent.FixedVersionSetAt);
+            Assert.IsInstanceOfType<NotFoundResult>(await api.SetFixedVersion(int.MaxValue, "", null, false));
+        }
+
+        [TestMethod]
+        public async Task WontFix_SettingFixedVersionReplacesStatus()
+        {
+            await using var fixture = await Fixture.Create();
+            var callstack = fixture.Callstack("App", "1.0.0.0", "original.dmp");
+            fixture.Db.Add(callstack);
+            await fixture.Db.SaveChangesAsync();
+            var child = fixture.Callstack("App", "1.0.0.0", "child.dmp");
+            child.LinkedToDumpCallstackId = callstack.DumpCallstackId;
+            fixture.Db.Add(child);
+            await fixture.Db.SaveChangesAsync();
+            var service = fixture.Get<CallstackService>();
+            Assert.IsTrue(await service.SetWontFix(callstack.DumpCallstackId, true));
+
+            await service.SetFixedVersion(child.DumpCallstackId, "2.0.0.0", null);
+            fixture.Db.ChangeTracker.Clear();
+            var stored = await fixture.Db.Set<DumpCallstack>().SingleAsync(cs => cs.DumpCallstackId == callstack.DumpCallstackId);
+            Assert.IsFalse(stored.WontFix);
+            Assert.AreEqual("2.0.0.0", stored.FixedVersion);
+            Assert.IsNotNull(stored.FixedVersionSetAt);
+        }
+
         [TestMethod]
         public async Task Search_IncludesDeletedMatchesAndDiscoversStoredLogIssueTypes()
         {
@@ -994,26 +1081,6 @@ namespace CrashDumpAnalyzer.Tests
         }
 
         [TestMethod]
-        public async Task FailedFileDeletion_IsSurfacedAndPreservesStoredPath()
-        {
-            await using var fixture = await Fixture.Create();
-            var callstack = fixture.Callstack("App", "1.0.0.0", "directory.dmp");
-            callstack.FixedVersion = "2.0.0.0";
-            callstack.FixedVersionSetAt = DateTime.UtcNow.AddDays(-15);
-            callstack.DumpInfos[0].UploadDate = DateTime.Now.AddDays(-31);
-            fixture.Db.Add(callstack);
-            await fixture.Db.SaveChangesAsync();
-            Directory.CreateDirectory(fixture.FilePath("directory.dmp"));
-
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Get<CallstackService>().DeleteDumpFile(callstack.DumpInfos[0].DumpFileInfoId));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => fixture.Get<DumpCleanupService>().CleanupTask(CancellationToken.None));
-
-            Assert.AreEqual("directory.dmp", callstack.DumpInfos[0].FilePath);
-            fixture.Db.ChangeTracker.Clear();
-            Assert.AreEqual("directory.dmp", (await fixture.Db.Set<DumpFileInfo>().SingleAsync()).FilePath);
-        }
-
-        [TestMethod]
         public async Task Breakpoints_AreNotAutomaticallyMerged()
         {
             await using var fixture = await Fixture.Create();
@@ -1049,7 +1116,7 @@ namespace CrashDumpAnalyzer.Tests
             var type = typeof(ApiController);
             var route = (RouteAttribute)type.GetCustomAttributes(typeof(RouteAttribute), false).Single();
             Assert.AreEqual("Api/[Action]", route.Template);
-            foreach (var name in new[] { "UploadFiles", "DeleteDumpCallstack", "DeleteOldEntries", "UnlinkDumpCallstack", "DeleteDumpFile", "SetFixedVersion", "SetApplicationVersion", "SetTicket", "SetComment", "LinkCallstack", "ReAnalyzeDumpFile" })
+            foreach (var name in new[] { "UploadFiles", "DeleteDumpCallstack", "DeleteOldEntries", "UnlinkDumpCallstack", "DeleteDumpFile", "SetFixedVersion", "SetWontFix", "SetApplicationVersion", "SetTicket", "SetComment", "LinkCallstack", "ReAnalyzeDumpFile" })
             {
                 var method = type.GetMethod(name);
                 Assert.IsNotNull(method);

@@ -31,6 +31,7 @@ namespace CrashDumpAnalyzer.Models
         public string FixedVersion { get; set; } = string.Empty;
         public int FixedBuildType { get; set; } = -1;
         public DateTime? FixedVersionSetAt { get; set; }
+        public bool WontFix { get; set; }
         public string ExceptionType { get; set; } = string.Empty;
         public string Ticket { get; set; } = string.Empty;
         public string Comment { get; set; } = string.Empty;

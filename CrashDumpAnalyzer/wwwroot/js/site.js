@@ -194,11 +194,17 @@ $(function () {
         }
         $('.modalTextInput').val(version);
         $('#filterBuildTypes input:radio').each(function () {
-            if ($(this).val() === buildType) {
-                $(this).prop('checked', true);
-            }
+            $(this).prop('checked', $(this).val() === buildType);
         });
+        $('#wontFixEdit').prop('checked', btn.attr('data-wont-fix') === 'true').trigger('change');
     })
+
+    $('#wontFixEdit').on('change', function () {
+        const wontFix = $(this).prop('checked');
+        $('#fixedVersionEdit, #filterBuildTypes input:radio').prop('disabled', wontFix);
+        if (wontFix)
+            $('#fixedVersionError').text('');
+    });
 
     $('#setApplicationVersionModal').on('show.bs.modal', function (e) {
         $('.modalAppVersionInput').val('');
@@ -236,7 +242,7 @@ $(function () {
     $('.saveEdit').on('click', function () {
         let id = $(this).data('id'); // the rest is just the same
         let text = $('.modalTextInput').val();
-        if (!text || (/^(\d+\.\d+\.\d+\.\d+)$/.test(text)))
+        if ($('#wontFixEdit').prop('checked') || !text || (/^(\d+\.\d+\.\d+\.\d+)$/.test(text)))
             $('#fixedVersionError').html('');
         else {
             $('#fixedVersionError').html('Enter version number in the format 1.2.3.4');
@@ -350,7 +356,8 @@ $(function () {
 })
 function saveFixedVersion(id) {
     reloadAfterActions(postCallstackAction('SetFixedVersion', {
-        id, version: $('.modalTextInput').val(), buildType: $('#filterBuildTypes input:radio:checked').val()
+        id, version: $('.modalTextInput').val(), buildType: $('#filterBuildTypes input:radio:checked').val(),
+        wontFix: $('#wontFixEdit').prop('checked')
     }));
 }
 

@@ -61,6 +61,7 @@ namespace CrashDumpAnalyzer.Services
                     callstack.FixedVersion = string.Empty;
                     callstack.FixedBuildType = -1;
                     callstack.FixedVersionSetAt = null;
+                    callstack.WontFix = false;
                     callstack.Ticket = string.Empty;
                     callstack.Comment = string.Empty;
                     doUpdate = true;
