@@ -976,6 +976,24 @@ namespace CrashDumpAnalyzer.Tests
         }
 
         [TestMethod]
+        public async Task Retention_PreservesDumpsFromTicketedCallstacksWithoutFixedVersion()
+        {
+            await using var fixture = await Fixture.Create();
+            var ticketedDeleted = fixture.Callstack("App", "1.0.0.0", "ticketed-deleted.dmp");
+            ticketedDeleted.Deleted = true;
+            ticketedDeleted.Ticket = "APP-123";
+            ticketedDeleted.DumpInfos[0].UploadDate = DateTime.Now.AddDays(-31);
+            fixture.Db.Add(ticketedDeleted);
+            await fixture.Db.SaveChangesAsync();
+            await File.WriteAllTextAsync(fixture.FilePath("ticketed-deleted.dmp"), "dump");
+
+            await fixture.Get<DumpCleanupService>().CleanupTask(CancellationToken.None);
+
+            Assert.AreEqual("ticketed-deleted.dmp", ticketedDeleted.DumpInfos[0].FilePath);
+            Assert.IsTrue(File.Exists(fixture.FilePath("ticketed-deleted.dmp")));
+        }
+
+        [TestMethod]
         public async Task FailedFileDeletion_IsSurfacedAndPreservesStoredPath()
         {
             await using var fixture = await Fixture.Create();

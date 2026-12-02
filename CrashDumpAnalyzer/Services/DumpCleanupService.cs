@@ -33,7 +33,8 @@ namespace CrashDumpAnalyzer.Services
                 .Include(dumpCallstack => dumpCallstack.LogFileDatas)
                     .ThenInclude(logFileLine => logFileLine.DumpFileInfo)
                 .AsSplitQuery()
-                .Where(cs => !string.IsNullOrEmpty(cs.FixedVersion) || cs.Deleted).ToListAsync(token);
+                .Where(cs => (string.IsNullOrEmpty(cs.Ticket) || !string.IsNullOrEmpty(cs.FixedVersion)) &&
+                             (!string.IsNullOrEmpty(cs.FixedVersion) || cs.Deleted)).ToListAsync(token);
 
             SortedSet<int> logFilesToDelete = [];
             SortedSet<int> logFilesToKeep = [];
@@ -179,11 +180,12 @@ namespace CrashDumpAnalyzer.Services
                 if (dcs != null && dcs.LinkedToDumpCallstackId != 0)
                     linkedCallstacks.TryGetValue(dcs.LinkedToDumpCallstackId, out dcs);
                 bool isReferencedByLogFiles = referencedByLogFiles.Contains(dumpFileInfo.DumpFileInfoId);
-                bool isReferencedByActiveCallstack = dcs != null && !dcs.Deleted;
+                bool isReferencedByRetainedCallstack = dcs != null &&
+                    (!dcs.Deleted || (!string.IsNullOrEmpty(dcs.Ticket) && string.IsNullOrEmpty(dcs.FixedVersion)));
                 bool isReferencedByDeletedCallstack = dcs != null && dcs.Deleted;
 
-                // If not referenced by log files and not referenced by any active callstack
-                if (!isReferencedByLogFiles && !isReferencedByActiveCallstack)
+                // If not referenced by log files and not referenced by any retained callstack
+                if (!isReferencedByLogFiles && !isReferencedByRetainedCallstack)
                 {
                     if (isReferencedByDeletedCallstack)
                     {
