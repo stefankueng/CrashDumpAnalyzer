@@ -39,8 +39,12 @@ $(document).ready(function () {
     checkbox.checked = document.documentElement.getAttribute('data-bs-theme') === 'dark';
     checkbox.addEventListener('change', () => {
         const theme = checkbox.checked ? 'dark' : 'light';
+        if (!themePreference.set(theme)) {
+            checkbox.checked = !checkbox.checked;
+            alert('Could not save the theme. Check that cookies are enabled.');
+            return;
+        }
         document.documentElement.setAttribute('data-bs-theme', theme);
-        localStorage.setItem('theme', theme);
         initTooltips();
     });
 });
