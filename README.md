@@ -16,7 +16,7 @@ Additionally, CrashDumpAnalyzer provides a symbol server to resolve symbols duri
 - long crash lists scroll inside a panel capped at 70% of the viewport height, with sticky column headers and a keyboard-focusable scrolling region
 - keyboard navigation includes visible focus outlines, a labeled dark-mode switch, and popovers opened with Enter or Space and dismissed with Escape; select rows and use Combine to link callstacks without dragging
 - each new dump is analyzed in the background and assigned to a new or existing report entry matching its callstack
-- duplicate dump uploads appear in the recent uploads list with a link to the original dump's callstack, without storing or analyzing another copy
+- duplicate dump uploads appear in the recent uploads list with a link to the original dump's callstack, without storing or analyzing another copy; if the original file is gone, the new upload is retained and analyzed
 - each dump has an expandable diagnostic report with OS/effective processor architecture, system/process uptime and virtual memory usage
 - Users can add comments to report entries, set a version where the crash is fixed and set a ticket/issue number
 - In the fixed-version dialog, select **Won't fix** to mark a callstack, or clear the checkbox and save to reopen it. Marking it clears its fixed version; setting a fixed version clears the won't-fix status. Won't-fix alone does not trigger fixed-version dump cleanup.

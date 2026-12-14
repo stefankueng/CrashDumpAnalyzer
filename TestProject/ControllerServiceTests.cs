@@ -65,12 +65,80 @@ namespace CrashDumpAnalyzer.Tests
             await using var fixture = await Fixture.Create();
             var files = fixture.Get<DumpFileService>();
             var checksum = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes("same dump")));
+            await File.WriteAllTextAsync(fixture.FilePath("first.dmp"), "same dump");
 
             Assert.IsTrue(await files.RegisterUpload("first.dmp", 9, "", "", "", "", checksum));
             Assert.IsFalse(await files.RegisterUpload("duplicate.dmp", 9, "", "", "", "", checksum));
 
             Assert.AreEqual(1, await fixture.Db.Set<DumpFileInfo>().CountAsync());
             Assert.AreEqual("first.dmp", (await fixture.Db.Set<DumpFileInfo>().SingleAsync()).FilePath);
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task UploadController_KeepsAndQueuesDuplicateWhenOriginalFileWasDeleted(bool clearPath)
+        {
+            await using var fixture = await Fixture.Create();
+            var content = Encoding.UTF8.GetBytes("same dump content");
+
+            async Task Upload()
+            {
+                using var form = new MultipartFormDataContent();
+                form.Add(new ByteArrayContent(content), "files", "uploaded.dmp");
+                var http = new DefaultHttpContext();
+                http.Request.ContentType = form.Headers.ContentType!.ToString();
+                http.Request.Body = await form.ReadAsStreamAsync();
+                var api = fixture.CreateApi();
+                api.ControllerContext = new ControllerContext { HttpContext = http };
+                Assert.IsInstanceOfType<CreatedResult>(await api.UploadFiles());
+            }
+
+            await Upload();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            Assert.IsNotNull(await fixture.Get<IBackgroundTaskQueue>().DequeueAsync(timeout.Token));
+            var original = await fixture.Db.Set<DumpFileInfo>().SingleAsync();
+            if (clearPath)
+                Assert.IsTrue(await fixture.Get<CallstackService>().DeleteDumpFile(original.DumpFileInfoId));
+            else
+                File.Delete(fixture.FilePath(original.FilePath));
+
+            await Upload();
+
+            var files = await fixture.Db.Set<DumpFileInfo>().OrderBy(file => file.DumpFileInfoId).ToListAsync();
+            Assert.AreEqual(2, files.Count);
+            Assert.IsNull(files[0].Checksum);
+            Assert.AreEqual(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content)), files[1].Checksum);
+            Assert.IsTrue(File.Exists(fixture.FilePath(files[1].FilePath)));
+            CollectionAssert.AreEqual(content, await File.ReadAllBytesAsync(fixture.FilePath(files[1].FilePath)));
+            Assert.AreEqual(0, await fixture.Db.Set<DuplicateDumpUpload>().CountAsync());
+            Assert.IsNotNull(await fixture.Get<IBackgroundTaskQueue>().DequeueAsync(timeout.Token));
+
+            await Upload();
+            Assert.AreEqual(2, await fixture.Db.Set<DumpFileInfo>().CountAsync());
+            var duplicate = await fixture.Db.Set<DuplicateDumpUpload>().SingleAsync();
+            Assert.AreEqual(files[1].DumpFileInfoId, duplicate.DumpFileInfoId);
+            Assert.AreEqual(1, Directory.GetFiles(fixture.DirectoryPath).Length);
+        }
+
+        [TestMethod]
+        public async Task RegisterUpload_FindsLegacyDuplicateAfterReleasingMissingChecksum()
+        {
+            await using var fixture = await Fixture.Create();
+            const string content = "same dump";
+            var checksum = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+            var files = fixture.Get<DumpFileService>();
+            Assert.IsTrue(await files.RegisterUpload("missing.dmp", content.Length, "", "", "", "", checksum));
+            await File.WriteAllTextAsync(fixture.FilePath("legacy.dmp"), content);
+            Assert.IsTrue(await files.RegisterUpload("legacy.dmp", content.Length, "", "", "", ""));
+
+            Assert.IsFalse(await files.RegisterUpload("duplicate.dmp", content.Length, "", "", "", "", checksum));
+
+            var stored = await fixture.Db.Set<DumpFileInfo>().OrderBy(file => file.DumpFileInfoId).ToListAsync();
+            Assert.AreEqual(2, stored.Count);
+            Assert.IsNull(stored[0].Checksum);
+            Assert.AreEqual(checksum, stored[1].Checksum);
+            Assert.AreEqual(stored[1].DumpFileInfoId, (await fixture.Db.Set<DuplicateDumpUpload>().SingleAsync()).DumpFileInfoId);
         }
 
         [TestMethod]

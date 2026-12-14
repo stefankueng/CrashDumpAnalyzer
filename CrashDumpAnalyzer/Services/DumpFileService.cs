@@ -24,12 +24,22 @@ namespace CrashDumpAnalyzer.Services
         public async Task<bool> RegisterUpload(string fileName, long fileSize, string uploadedFromIp, string fileComment, string username, string email, string? checksum = null)
         {
             var uploadDate = DateTime.Now;
-            if (checksum != null && await FindDuplicateDumpIdAsync(fileSize, checksum) is int existingId)
+            while (true)
             {
-                await RecordDuplicateUploadAsync(existingId, uploadDate, uploadedFromIp);
-                return false;
-            }
+                if (checksum != null && await FindDuplicateDumpIdAsync(fileSize, checksum) is int existingId)
+                {
+                    await RecordDuplicateUploadAsync(existingId, uploadDate, uploadedFromIp);
+                    return false;
+                }
 
+                var registered = await RegisterNewUpload(fileName, fileSize, uploadedFromIp, fileComment, username, email, checksum, uploadDate);
+                if (registered.HasValue)
+                    return registered.Value;
+            }
+        }
+
+        private async Task<bool?> RegisterNewUpload(string fileName, long fileSize, string uploadedFromIp, string fileComment, string username, string email, string? checksum, DateTime uploadDate)
+        {
             DumpFileInfo entry = new DumpFileInfo
             {
                 FilePath = fileName,
@@ -87,17 +97,37 @@ namespace CrashDumpAnalyzer.Services
                 else
                     _dbContext.Entry(callstack).State = EntityState.Detached;
 
-                if (await FindDumpIdByChecksumAsync(checksum) is not int duplicateOfId)
-                    throw;
-                await RecordDuplicateUploadAsync(duplicateOfId, uploadDate, uploadedFromIp);
-                return false;
+                return null;
             }
         }
 
         private async Task<int?> FindDuplicateDumpIdAsync(long fileSize, string checksum)
         {
-            if (await FindDumpIdByChecksumAsync(checksum) is int id)
-                return id;
+            while (true)
+            {
+                var existing = await _dbContext.Set<DumpFileInfo>().AsNoTracking()
+                    .Where(file => file.Checksum == checksum)
+                    .Select(file => new { file.DumpFileInfoId, file.FilePath })
+                    .SingleOrDefaultAsync();
+                if (existing == null)
+                    break;
+                if (!string.IsNullOrEmpty(existing.FilePath) && DumpFileExists(Path.Combine(_dumpPath, existing.FilePath)))
+                    return existing.DumpFileInfoId;
+
+                var cleared = await _dbContext.Set<DumpFileInfo>()
+                    .Where(file => file.DumpFileInfoId == existing.DumpFileInfoId && file.Checksum == checksum && file.FilePath == existing.FilePath)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(file => file.Checksum, (string?)null));
+                if (cleared != 0)
+                {
+                    var tracked = _dbContext.ChangeTracker.Entries<DumpFileInfo>()
+                        .FirstOrDefault(entry => entry.Entity.DumpFileInfoId == existing.DumpFileInfoId);
+                    if (tracked != null && !tracked.Property(file => file.Checksum).IsModified)
+                    {
+                        tracked.Property(file => file.Checksum).CurrentValue = null;
+                        tracked.Property(file => file.Checksum).OriginalValue = null;
+                    }
+                }
+            }
 
             var candidates = await _dbContext.Set<DumpFileInfo>()
                 .Where(file => file.Checksum == null && file.FileSize == fileSize && file.FilePath != string.Empty)
@@ -125,19 +155,12 @@ namespace CrashDumpAnalyzer.Services
                 catch (DbUpdateException ex) when (IsChecksumConstraintViolation(ex))
                 {
                     await _dbContext.Entry(candidate).ReloadAsync();
-                    if (await FindDumpIdByChecksumAsync(checksum) is int duplicateOfId)
-                        return duplicateOfId;
-                    throw;
+                    return await FindDuplicateDumpIdAsync(fileSize, checksum);
                 }
             }
 
             return null;
         }
-
-        private Task<int?> FindDumpIdByChecksumAsync(string checksum) => _dbContext.Set<DumpFileInfo>()
-            .Where(file => file.Checksum == checksum)
-            .Select(file => (int?)file.DumpFileInfoId)
-            .SingleOrDefaultAsync();
 
         private async Task RecordDuplicateUploadAsync(int dumpFileInfoId, DateTime uploadDate, string uploadedFromIp)
         {
@@ -157,13 +180,32 @@ namespace CrashDumpAnalyzer.Services
                 || extension.Equals(".dump", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool DumpFileExists(string path)
+        {
+            try
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & FileAttributes.Directory) != 0)
+                    throw new IOException($"Dump file path is a directory: {path}");
+                return true;
+            }
+            catch (FileNotFoundException)
+            {
+                return false;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return false;
+            }
+        }
+
         private static bool IsChecksumConstraintViolation(DbUpdateException exception)
         {
             return exception.InnerException is SqliteException
             {
                 SqliteErrorCode: 19,
                 SqliteExtendedErrorCode: 2067
-            };
+            } sqliteException && sqliteException.Message.Contains("UNIQUE constraint failed: DumpFileInfo.Checksum", StringComparison.Ordinal);
         }
 
         public async Task<DumpDownload?> OpenDownload(int id)
