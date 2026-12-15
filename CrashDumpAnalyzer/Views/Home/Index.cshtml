@@ -8,13 +8,23 @@
 <div class="text-center">
     <div>
         <div class="upload-overview">
-            <div>
+            <div class="upload-panel">
                 <h1 class="display-4 title">@ViewData["Title"]</h1>
                 <form id="upload-form" action="/Api/UploadFiles" method="post" enctype="multipart/form-data">
                     <input type="file" class="visually-hidden" name="files" id="files-field" accept="*.dmp;*.dump" multiple />
-                    <label for="files-field" id="files-label">Click to choose dump files or drag-n-drop them here</label>
+                    <label for="files-field" id="files-label">
+                        <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 16V4m0 0L7 9m5-5 5 5" />
+                            <path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />
+                        </svg>
+                        <span id="files-label-text">Click to choose dump files or drag-n-drop them here</span>
+                        <span class="upload-hint">Supports .dmp and .dump files</span>
+                    </label>
                 </form>
-                <div class="text-start"><div id="files-progress"></div></div>
+                <div id="files-progress-container" class="upload-progress" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+                    <div id="files-progress"></div>
+                </div>
+                <div id="upload-status" class="alert mt-2" role="alert" hidden></div>
                 <div class="callstack-search text-start">
                     <form action="/" method="get" class="nosubmit">
                         <div class="d-flex">
