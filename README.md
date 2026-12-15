@@ -36,6 +36,8 @@ CrashDumpAnalyzer needs access to your symbol store to properly analyze the cras
 
 ## Development
 
+Building and testing requires the .NET 11 SDK. Install the .NET 11 ASP.NET Core runtime on machines running a framework-dependent deployment.
+
 Controllers handle HTTP validation and responses; scoped application services own the application logic:
 
 - `DumpFileService`: uploaded-file metadata and download preparation.
