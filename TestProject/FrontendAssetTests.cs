@@ -51,7 +51,13 @@ namespace CrashDumpAnalyzer.Tests
         {
             var root = ProjectDirectory();
             var layout = File.ReadAllText(Path.Combine(root, "Views", "Shared", "_Layout.cshtml"));
-            Assert.IsTrue(layout.IndexOf("js/theme.js", StringComparison.Ordinal) < layout.IndexOf("</head>", StringComparison.Ordinal));
+            foreach (var name in new[] { "_Layout.cshtml", "_SetupLayout.cshtml" })
+            {
+                var content = File.ReadAllText(Path.Combine(root, "Views", "Shared", name));
+                var themeScript = content.IndexOf("js/theme.js", StringComparison.Ordinal);
+                var styles = content.IndexOf("bootstrap.min.css", StringComparison.Ordinal);
+                Assert.IsTrue(themeScript >= 0 && styles > themeScript, name);
+            }
             Assert.IsTrue(layout.IndexOf("jquery.min.js", StringComparison.Ordinal) < layout.IndexOf("bootstrap.bundle.min.js", StringComparison.Ordinal));
             Assert.IsTrue(layout.IndexOf("bootstrap.bundle.min.js", StringComparison.Ordinal) < layout.IndexOf("js/site.js", StringComparison.Ordinal));
             Assert.IsTrue(layout.IndexOf("js/site.js", StringComparison.Ordinal) < layout.IndexOf("RenderSectionAsync(\"Scripts\"", StringComparison.Ordinal));

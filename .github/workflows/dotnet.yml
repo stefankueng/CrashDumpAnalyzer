@@ -25,6 +25,11 @@ jobs:
       with:
         dotnet-version: 11.0.x
 
+    - name: Setup Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: 24
+
     - name: Restore dependencies
       run: dotnet restore
 
@@ -33,3 +38,6 @@ jobs:
 
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration Debug /p:Platform="Any CPU"
+
+    - name: Test theme behavior
+      run: node --test TestProject/theme.test.js

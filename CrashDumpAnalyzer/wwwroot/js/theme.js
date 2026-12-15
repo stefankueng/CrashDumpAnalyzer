@@ -37,7 +37,17 @@
     } catch (error) {
         console.error('Could not migrate the previous theme preference.', error);
     }
-    if (theme) {
-        document.documentElement.setAttribute('data-bs-theme', theme);
-    }
+
+    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = value => {
+        document.documentElement.setAttribute('data-bs-theme', value);
+        const checkbox = document.getElementById('flexSwitchCheckDefault');
+        if (checkbox) checkbox.checked = value === 'dark';
+    };
+    applyTheme(theme || (systemTheme.matches ? 'dark' : 'light'));
+    systemTheme.addEventListener('change', event => {
+        if (theme || themePreference.get()) return;
+        applyTheme(event.matches ? 'dark' : 'light');
+        document.dispatchEvent(new Event('themechange'));
+    });
 })();

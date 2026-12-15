@@ -49,6 +49,8 @@ $(document).ready(function () {
     });
 });
 
+document.addEventListener('themechange', () => initTooltips());
+
 const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]');
 const popoverList = [...popoverTriggerList].map(popoverTriggerEl => {
     const popover = new bootstrap.Popover(popoverTriggerEl, { html: true, sanitize: false, container: 'body', trigger: 'manual' });

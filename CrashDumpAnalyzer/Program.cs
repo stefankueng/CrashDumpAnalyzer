@@ -46,7 +46,8 @@ if (SetupService.IsRequired(builder.Configuration))
         }
         if (!context.Request.Path.StartsWithSegments("/Setup")
             && !context.Request.Path.StartsWithSegments("/css")
-            && !context.Request.Path.StartsWithSegments("/lib"))
+            && !context.Request.Path.StartsWithSegments("/lib")
+            && context.Request.Path != "/js/theme.js")
         {
             context.Response.Redirect(context.Request.PathBase.Add("/Setup"));
             return;
