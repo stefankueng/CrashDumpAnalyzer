@@ -9,6 +9,7 @@ namespace CrashDumpAnalyzer.Services
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly ILogger<DumpCleanupService> _logger;
+        private const int MinimumDumpRetentionDays = 2;
         private readonly string _dumpPath;
         private readonly long _deleteDumpsUploadedBeforeDays;
         private readonly long _deleteDumpsAfterFixedDays;
@@ -42,9 +43,10 @@ namespace CrashDumpAnalyzer.Services
             {
                 foreach (var dumpInfo in callstack.DumpInfos)
                 {
-                    var shouldDelete = callstack.Deleted
-                        ? dumpInfo.UploadDate.AddDays(_deleteDumpsUploadedBeforeDays) < DateTime.Now
-                        : (!string.IsNullOrEmpty(callstack.FixedVersion) && (callstack.FixedVersionSetAt.HasValue ? callstack.FixedVersionSetAt.Value.AddDays(_deleteDumpsAfterFixedDays) < DateTime.UtcNow : dumpInfo.UploadDate.AddDays(_deleteDumpsAfterFixedDays) < DateTime.Now));
+                    var shouldDelete = dumpInfo.UploadDate.AddDays(MinimumDumpRetentionDays) < DateTime.Now &&
+                        (callstack.Deleted
+                            ? dumpInfo.UploadDate.AddDays(_deleteDumpsUploadedBeforeDays) < DateTime.Now
+                            : (!string.IsNullOrEmpty(callstack.FixedVersion) && (callstack.FixedVersionSetAt.HasValue ? callstack.FixedVersionSetAt.Value.AddDays(_deleteDumpsAfterFixedDays) < DateTime.UtcNow : dumpInfo.UploadDate.AddDays(_deleteDumpsAfterFixedDays) < DateTime.Now)));
                     if (shouldDelete)
                     {
                         try

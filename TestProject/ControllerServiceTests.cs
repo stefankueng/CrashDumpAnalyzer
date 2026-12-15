@@ -1131,6 +1131,36 @@ namespace CrashDumpAnalyzer.Tests
         }
 
         [TestMethod]
+        public async Task Retention_KeepsRecentUploadsUntilMinimumAgeEvenWhenFixedVersionRetentionExpired()
+        {
+            await using var fixture = await Fixture.Create();
+            var recent = fixture.Callstack("App", "1.0.0.0", "recent-fixed.dmp");
+            recent.FixedVersion = "2.0.0.0";
+            recent.FixedVersionSetAt = DateTime.UtcNow.AddDays(-30);
+            var old = fixture.Callstack("App", "1.0.0.0", "old-fixed.dmp");
+            old.FixedVersion = "2.0.0.0";
+            old.FixedVersionSetAt = DateTime.UtcNow.AddDays(-30);
+            old.DumpInfos[0].UploadDate = DateTime.Now.AddDays(-3);
+            fixture.Db.AddRange(recent, old);
+            await fixture.Db.SaveChangesAsync();
+            await File.WriteAllTextAsync(fixture.FilePath("recent-fixed.dmp"), "dump");
+            await File.WriteAllTextAsync(fixture.FilePath("old-fixed.dmp"), "dump");
+            var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DumpPath"] = fixture.DirectoryPath,
+                ["DeleteDumpsAfterFixedDays"] = "0"
+            }).Build();
+            var cleanup = new DumpCleanupService(fixture.Db, configuration, fixture.Get<ILogger<DumpCleanupService>>());
+
+            await cleanup.CleanupTask(CancellationToken.None);
+
+            Assert.AreEqual("recent-fixed.dmp", recent.DumpInfos[0].FilePath);
+            Assert.IsTrue(File.Exists(fixture.FilePath("recent-fixed.dmp")));
+            Assert.AreEqual(string.Empty, old.DumpInfos[0].FilePath);
+            Assert.IsFalse(File.Exists(fixture.FilePath("old-fixed.dmp")));
+        }
+
+        [TestMethod]
         public async Task Retention_PreservesDumpsFromTicketedCallstacksWithoutFixedVersion()
         {
             await using var fixture = await Fixture.Create();
